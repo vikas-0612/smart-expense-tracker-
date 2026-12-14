@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% import "partials/cats.html" as cats %}
+{% block title %}Dashboard — Smart Expense Tracker{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="page-head">
+    <div>
+        <h2 class="greeting">{{ greeting }}, {{ current_user['name'].split()[0] if current_user['name'].split() else current_user['name'] }} 👋</h2>
+        <p class="muted">Here's your financial overview for {{ selected_month | month_name }}.</p>
+    </div>
+    <a href="{{ url_for('add_transaction') }}" class="btn btn-primary">
+        <span class="btn-icon">+</span> Add Transaction
+    </a>
+</div>
+
+{% if not has_any %}
+{# ================= EMPTY STATE ================= #}
+<section class="card empty-state">
+    <span class="empty-emoji">💸</span>
+    <h3>No transactions yet</h3>
+    <p>Start tracking your spending by adding your first transaction.<br>Your dashboard, charts and insights will update automatically.</p>
+    <a href="{{ url_for('add_transaction') }}" class="btn btn-primary">+ Add Transaction</a>
+</section>
+{% else %}
+
+{# ================= SUMMARY CARDS ================= #}
+<div class="cards-grid">
+    <div class="card stat-card">
+        <div class="stat-top">
+            <span class="stat-icon balance">{% include 'icons/wallet.svg' %}</span>
+            <span class="stat-trend">Net</span>
+        </div>
+        <p class="stat-label">Total Balance</p>
+        <p class="stat-value">{{ balance | rupees }}</p>
+        <p class="stat-sub">Income − Expenses</p>
+    </div>
+
+    <div class="card stat-card">
+        <div class="stat-top">
+            <span class="stat-icon income">{% include 'icons/plus.svg' %}</span>
+            <span class="stat-trend up">+{{ totals_all['income'] | rupees }} all time</span>
+        </div>
+        <p class="stat-label">Total Income</p>
+        <p class="stat-value">{{ totals_all['income'] | rupees }}</p>
+        <p class="stat-sub">{{ totals_month['income'] | rupees }} this month</p>
+    </div>
+
+    <div class="card stat-card">
+        <div class="stat-top">
+            <span class="stat-icon expense">{% include 'icons/chart.svg' %}</span>
+            <span class="stat-trend down">−{{ totals_all['expense'] | rupees }} all time</span>
+        </div>
+        <p class="stat-label">Total Expenses</p>
+        <p class="stat-value">{{ totals_all['expense'] | rupees }}</p>
+        <p class="stat-sub">{{ totals_month['expense'] | rupees }} this month</p>
+    </div>
+
+    <div class="card stat-card">
+        <div class="stat-top">
+            <span class="stat-icon budget">{% include 'icons/chart.svg' %}</span>
+            {% if overall_budget and overall_budget['amount'] > 0 %}
+                <span class="stat-trend {{ 'down' if budget_used > 100 else 'up' }}">{{ '%0.0f' % budget_used }}% used</span>
+            {% else %}
+                <span class="stat-trend">Budget</span>
+            {% endif %}
+        </div>
+        <p class="stat-label">Monthly Budget</p>
+        <p class="stat-value">{{ monthly_budget | rupees if monthly_budget > 0 else 'Not set' }}</p>
+        <p class="stat-sub">{% if monthly_budget > 0 %}Spent {{ totals_month['expense'] | rupees }} of it{% else %}Set a budget on the Budget page{% endif %}</p>
+    </div>
+</div>
+
+{# ================= CHARTS ================= #}
+<div class="dashboard-charts">
+    <div class="card chart-card">
+        <div class="card-head">
+            <h3>Expense Distribution</h3>
+            <span class="muted">by category · {{ selected_month | month_name }}</span>
+        </div>
+        {% if chart_data.pie['values'] | length %}
+            <div class="chart-wrap donut-wrap"><canvas id="pieChart" height="260"></canvas></div>
+            <ul class="legend" id="pieLegend"></ul>
+        {% else %}
+            <div class="chart-empty">No expenses recorded this month yet.</div>
+        {% endif %}
+    </div>
+
+    <div class="card chart-card">
+        <div class="card-head">
+            <h3>Income vs Expense</h3>
+            <span class="muted">last 6 months</span>
+        </div>
+        <div class="chart-wrap"><canvas id="incomeVsExpense" height="260"></canvas></div>
+    </div>
+</div>
+
+<div class="card chart-card chart-full">
+    <div class="card-head">
+        <h3>Monthly Spending Trend</h3>
+        <span class="muted">expenses over the last 6 months</span>
+    </div>
+    <div class="chart-wrap"><canvas id="trendChart" height="240"></canvas></div>
+</div>
+
+{# ================= BUDGET OVERVIEW ================= #}
+<section class="card">
+    <div class="card-head between">
+        <h3>Budget Overview</h3>
+        <a href="{{ url_for('budget') }}" class="link">Manage budgets →</a>
+    </div>
+    {% if category_budgets %}
+        <div class="budget-bars">
+            {% for b in budget_progress[:4] %}
+            <div class="budget-bar">
+                <div class="budget-bar-head">
+                    <span class="budget-name"><span class="cat-dot" style="background:{{ category_colors.get(b.category, '#94a3b8') }}"></span>{{ cats.cat_icon(b.category) }} {{ b.category }}</span>
+                    <span class="budget-amounts {{ 'warn-text' if b.exceeded }}">{{ b.spent | rupees }} / {{ b.amount | rupees }}</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill {{ 'danger' if b.exceeded }}" style="width:{{ b.percent }}%"></div>
+                </div>
+                {% if b.exceeded %}
+                    <p class="budget-warn">⚠️ {{ b.category }} budget exceeded.</p>
+                {% elif b.percent >= 75 %}
+                    <p class="budget-warn">⚠️ You're close to your {{ b.category }} budget.</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="inline-empty">
+            <p>No budgets set yet. Create your first monthly budget to stay on track.</p>
+            <a href="{{ url_for('budget') }}" class="btn btn-ghost">Create a budget</a>
+        </div>
+    {% endif %}
+</section>
+
+<div class="dashboard-bottom">
+    {# ================= RECENT TRANSACTIONS ================= #}
+    <section class="card">
+        <div class="card-head between">
+            <h3>Recent Transactions</h3>
+            <a href="{{ url_for('transactions') }}" class="link">View all →</a>
+        </div>
+        {% if recent_transactions %}
+            <ul class="tx-list">
+                {% for tx in recent_transactions %}
+                <li>
+                    <span class="cat-chip" style="background:{{ category_colors.get(tx['category'], '#94a3b8') }}1a;color:{{ category_colors.get(tx['category'], '#94a3b8') }}">
+                        {{ cats.cat_icon(tx['category']) }}
+                    </span>
+                    <div class="tx-info">
+                        <span class="tx-desc">{{ tx['description'] or tx['category'] }}</span>
+                        <span class="tx-meta">{{ tx['category'] }} · {{ tx['transaction_date'] }}</span>
+                    </div>
+                    <span class="tx-amount {{ 'income-text' if tx['transaction_type'] == 'income' else 'expense-text' }}">
+                        {{ '+' if tx['transaction_type'] == 'income' else '−' }}{{ tx['amount'] | rupees }}
+                    </span>
+                </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <div class="inline-empty">
+                <p>No transactions recorded for {{ selected_month | month_name }} yet.</p>
+                <a href="{{ url_for('add_transaction') }}" class="btn btn-ghost">+ Add your first one</a>
+            </div>
+        {% endif %}
+    </section>
+
+    {# ================= SMART INSIGHTS ================= #}
+    <section class="card">
+        <div class="card-head">
+            <h3>✨ Smart Insights</h3>
+        </div>
+        {% if insights %}
+            <ul class="insights">
+                {% for tip in insights %}
+                <li class="insight-item">
+                    <span class="insight-bullet">•</span>
+                    {{ tip }}
+                </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <div class="inline-empty">
+                <p>Add your first transactions to unlock personalised insights.</p>
+                <a href="{{ url_for('add_transaction') }}" class="btn btn-ghost">+ Add Transaction</a>
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{% if has_any %}
+<script>
+    window.EXPENSE_DATA = {{ chart_data | tojson }};
+</script>
+{% endif %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

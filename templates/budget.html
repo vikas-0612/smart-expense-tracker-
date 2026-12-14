@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% import "partials/cats.html" as cats %}
+{% block title %}Budgets — Smart Expense Tracker{% endblock %}
+{% block page_title %}Budgets{% endblock %}
+
+{% block content %}
+
+<div class="page-head">
+    <div>
+        <h2 class="greeting">Monthly Budgets</h2>
+        <p class="muted">Set a spending limit and track how close you are.</p>
+    </div>
+    <form method="get" action="{{ url_for('budget') }}" class="inline-month-form">
+        <label for="monthSel" class="muted">Month</label>
+        <input type="month" id="monthSel" name="month" value="{{ selected_month }}" onchange="this.form.submit()">
+    </form>
+</div>
+
+{# ================= OVERALL BUDGET ================= #}
+<section class="card budget-overall">
+    <div class="budget-overall-head">
+        <div>
+            <h3>💪 Overall Monthly Budget</h3>
+            <p class="muted">A limit for all your spending combined in {{ selected_month | month_name }}.</p>
+        </div>
+        <span class="budget-value">{{ overall | rupees if overall else 'Not set' }}</span>
+    </div>
+
+    {% if overall %}
+        <div class="budget-bar">
+            <div class="budget-bar-head">
+                <span class="budget-name">Spent so far</span>
+                <span class="budget-amounts {{ 'warn-text' if overall_usage > 100 }}">
+                    {{ categories_progress | sum(attribute='spent') | rupees }} / {{ overall | rupees }}
+                </span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill {{ 'danger' if overall_usage > 100 }}" style="width:{{ '%0.0f' % overall_usage }}%"></div>
+            </div>
+            {% if overall_usage >= 75 and overall_usage <= 100 %}
+                <p class="budget-warn">⚠️ You're close to your overall budget ({{ '%0.0f' % overall_usage }}% used).</p>
+            {% elif overall_usage > 100 %}
+                <p class="budget-warn danger">🚨 Overall budget exceeded by {{ (categories_progress | sum(attribute='spent') - overall) | rupees }}.</p>
+            {% elif overall_usage <= 0 %}
+                <p class="budget-ok">All clear — nothing spent yet.</p>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('budget') }}" class="form budget-form">
+        <input type="hidden" name="month" value="{{ selected_month }}">
+        <div class="field budget-input-row">
+            <label for="overall">Set overall budget</label>
+            <div class="input-with-suffix">
+                <span class="prefix">₹</span>
+                <input type="number" id="overall" name="overall" min="0" step="0.01"
+                       placeholder="e.g. 30000" value="{{ overall if overall }}">
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Budget</button>
+    </form>
+</section>
+
+{# ================= CATEGORY BUDGETS ================= #}
+<section class="card">
+    <div class="card-head">
+        <h3>Category Budgets</h3>
+        <span class="muted">Optional limits for each expense category</span>
+    </div>
+
+    <form method="post" action="{{ url_for('budget') }}" class="form">
+        <input type="hidden" name="month" value="{{ selected_month }}">
+
+        <div class="category-budgets">
+            {% for p in categories_progress %}
+            <div class="category-budget-card">
+                <div class="budget-bar-head">
+                    <span class="budget-name">
+                        <span class="cat-dot" style="background:{{ category_colors.get(p.category, '#94a3b8') }}"></span>
+                        {{ cats.cat_icon(p.category) }} {{ p.category }}
+                    </span>
+                    {% if p.budget %}
+                        <span class="budget-amounts {{ 'warn-text' if p.exceeded }}">
+                            {{ p.spent | rupees }} / {{ p.budget | rupees }}
+                        </span>
+                    {% else %}
+                        <span class="budget-amounts muted">{{ p.spent | rupees }} spent</span>
+                    {% endif %}
+                </div>
+
+                {% if p.budget %}
+                    <div class="progress-track">
+                        <div class="progress-fill {{ 'danger' if p.exceeded }}"
+                             style="width:{{ '%0.0f' % p.percent }}%;background:{{ category_colors.get(p.category, '#6366f1') }}"></div>
+                    </div>
+                    {% if p.exceeded %}
+                        <p class="budget-warn">🚨 {{ p.category }} budget exceeded.</p>
+                    {% elif p.percent >= 75 %}
+                        <p class="budget-warn">⚠️ You're close to your {{ p.category }} budget.</p>
+                    {% endif %}
+                {% endif %}
+
+                <div class="field budget-input-row">
+                    <label for="cat_{{ p.category }}">Limit (₹)</label>
+                    <input type="number" id="cat_{{ p.category }}" name="cat_{{ p.category }}"
+                           min="0" step="0.01" placeholder="e.g. 5000" value="{{ p.budget if p.budget }}">
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="form-actions">
+            <a href="{{ url_for('dashboard') }}" class="btn btn-ghost">Back to Dashboard</a>
+            <button type="submit" class="btn btn-primary">Save All Budgets</button>
+        </div>
+    </form>
+</section>
+
+{% endblock %}

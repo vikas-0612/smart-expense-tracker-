@@ -1,0 +1,8 @@
+{# Reusable category icon + colour helpers used across templates. #}
+{% set cat_icons = {
+    'Food': '🍔', 'Transport': '🚗', 'Shopping': '🛍️', 'Bills': '💡',
+    'Entertainment': '🎬', 'Health': '❤️', 'Education': '🎓', 'Other': '📦',
+    'Salary': '💼', 'Freelance': '🧑‍💻', 'Business': '🏢', 'Investments': '📈',
+    'Gifts': '🎁', 'Other Income': '💵'
+} %}
+{% macro cat_icon(category) %}{{ cat_icons.get(category, '📦') }}{% endmacro %}

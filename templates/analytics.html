@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% import "partials/cats.html" as cats %}
+{% block title %}Analytics — Smart Expense Tracker{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+
+{% block content %}
+
+<div class="page-head">
+    <div>
+        <h2 class="greeting">Analytics</h2>
+        <p class="muted">Deep dive into your finances for {{ selected_month_label }}.</p>
+    </div>
+    <form method="get" action="{{ url_for('analytics') }}" class="inline-month-form">
+        <label for="monthSel" class="muted">Month</label>
+        <input type="month" id="monthSel" name="month" value="{{ selected_month }}" onchange="this.form.submit()">
+    </form>
+</div>
+
+{# ================= MONTH STATS ================= #}
+<div class="cards-grid">
+    <div class="card stat-card">
+        <div class="stat-top"><span class="stat-icon income">💰</span><span class="stat-trend {{ 'up' if income_change and income_change > 0 else 'down' }}">
+            {% if income_change is not none %}{{ '%+.0f' % income_change }}% vs last month{% else %}vs last month{% endif %}
+        </span></div>
+        <p class="stat-label">Income · {{ selected_month_label }}</p>
+        <p class="stat-value">{{ totals['income'] | rupees }}</p>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-top"><span class="stat-icon expense">💳</span><span class="stat-trend {{ 'up' if not expense_change or expense_change > 0 else 'down' }}">
+            {% if expense_change is not none %}{{ '%+.0f' % expense_change }}% vs last month{% else %}vs last month{% endif %}
+        </span></div>
+        <p class="stat-label">Expenses · {{ selected_month_label }}</p>
+        <p class="stat-value">{{ totals['expense'] | rupees }}</p>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-top"><span class="stat-icon balance">⚖️</span></div>
+        <p class="stat-label">Balance · {{ selected_month_label }}</p>
+        <p class="stat-value {{ 'income-text' if balance >= 0 else 'expense-text' }}">{{ balance | rupees }}</p>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-top"><span class="stat-icon budget">🗓️</span></div>
+        <p class="stat-label">All-time Totals</p>
+        <p class="stat-value" style="font-size:1.35rem">{{ (all_totals['income'] - all_totals['expense']) | rupees }}</p>
+        <p class="stat-sub">{{ all_totals['income'] | rupees }} in · {{ all_totals['expense'] | rupees }} out</p>
+    </div>
+</div>
+
+{# ================= CHARTS ================= #}
+<div class="dashboard-charts">
+    <div class="card chart-card">
+        <div class="card-head">
+            <h3>Expense Distribution</h3>
+            <span class="muted">{{ selected_month_label }}</span>
+        </div>
+        {% if chart_data.pie['values'] | length %}
+            <div class="chart-wrap donut-wrap"><canvas id="pieChart" height="260"></canvas></div>
+            <ul class="legend" id="pieLegend"></ul>
+        {% else %}
+            <div class="chart-empty">No expenses recorded in {{ selected_month_label }}.</div>
+        {% endif %}
+    </div>
+
+    <div class="card chart-card">
+        <div class="card-head">
+            <h3>Category Spending</h3>
+            <span class="muted">total per category</span>
+        </div>
+        {% if category_spending %}
+            <div class="chart-wrap"><canvas id="categoryBar" height="260"></canvas></div>
+        {% else %}
+            <div class="chart-empty">No expense data for this month.</div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card chart-card chart-full">
+    <div class="card-head">
+        <h3>Income vs Expenses — 12 month trend</h3>
+        <span class="muted">monthly income and spending</span>
+    </div>
+    <div class="chart-wrap"><canvas id="trendChart" height="250"></canvas></div>
+</div>
+
+<div class="dashboard-bottom">
+    {# ================= TOP CATEGORIES ================= #}
+    <section class="card">
+        <div class="card-head"><h3>Top Spending Categories</h3><span class="muted">{{ selected_month_label }}</span></div>
+        {% if category_spending %}
+            <ul class="tx-list">
+                {% for row in category_spending %}
+                <li>
+                    <span class="cat-chip" style="background:{{ category_colors.get(row['category'], '#94a3b8') }}1a;color:{{ category_colors.get(row['category'], '#94a3b8') }}">
+                        {{ cats.cat_icon(row['category']) }}
+                    </span>
+                    <div class="tx-info">
+                        <span class="tx-desc">{{ row['category'] }}</span>
+                        <span class="tx-meta">{{ '%0.1f' % (row['total'] / totals['expense'] * 100 if totals['expense'] else 0) }}% of spending</span>
+                    </div>
+                    <span class="tx-amount expense-text">{{ row['total'] | rupees }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <div class="inline-empty"><p>No expenses in this month.</p></div>
+        {% endif %}
+    </section>
+
+    {# ================= INSIGHTS ================= #}
+    <section class="card">
+        <div class="card-head"><h3>✨ Smart Insights</h3></div>
+        {% if insights %}
+            <ul class="insights">
+                {% for tip in insights %}
+                <li class="insight-item"><span class="insight-bullet">•</span>{{ tip }}</li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <div class="inline-empty"><p>Add transactions to see personalised insights.</p></div>
+        {% endif %}
+    </section>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.EXPENSE_DATA = {{ chart_data | tojson }};
+    window.ANALYTICS_DATA = {
+        categorySpending: [
+            {% for row in category_spending %}
+            { label: {{ row['category'] | tojson }}, value: {{ row['total'] }}, color: {{ category_colors.get(row['category'], '#94a3b8') | tojson }} },
+            {% endfor %}
+        ]
+    };
+</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

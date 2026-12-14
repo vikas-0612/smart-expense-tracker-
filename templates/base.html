@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ theme }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Smart Expense Tracker{% endblock %}</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💸</text></svg>">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+{% if current_user %}
+{# ============================ APP LAYOUT (logged in) ============================ #}
+<div class="layout">
+    <!-- Backdrop used to close the sidebar on mobile -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <span class="brand-logo">💸</span>
+            <div class="brand-text">
+                <strong>Smart Expense</strong>
+                <small>Tracker</small>
+            </div>
+        </div>
+
+        <nav class="nav">
+            <a href="{{ url_for('dashboard') }}" class="nav-link {{ 'active' if request.endpoint == 'dashboard' }}">
+                <span class="nav-icon">{% include 'icons/home.svg' %}</span> Dashboard
+            </a>
+            <a href="{{ url_for('transactions') }}" class="nav-link {{ 'active' if request.endpoint in ('transactions', 'edit_transaction') }}">
+                <span class="nav-icon">{% include 'icons/list.svg' %}</span> Transactions
+            </a>
+            <a href="{{ url_for('add_transaction') }}" class="nav-link {{ 'active' if request.endpoint == 'add_transaction' }}">
+                <span class="nav-icon">{% include 'icons/plus.svg' %}</span> Add Transaction
+            </a>
+            <a href="{{ url_for('budget') }}" class="nav-link {{ 'active' if request.endpoint == 'budget' }}">
+                <span class="nav-icon">{% include 'icons/wallet.svg' %}</span> Budget
+            </a>
+            <a href="{{ url_for('analytics') }}" class="nav-link {{ 'active' if request.endpoint == 'analytics' }}">
+                <span class="nav-icon">{% include 'icons/chart.svg' %}</span> Analytics
+            </a>
+            <a href="{{ url_for('profile') }}" class="nav-link {{ 'active' if request.endpoint == 'profile' }}">
+                <span class="nav-icon">{% include 'icons/user.svg' %}</span> Profile
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <button class="theme-toggle nav-link" id="themeToggle" title="Toggle light / dark theme" aria-label="Toggle theme">
+                <span class="nav-icon">
+                    <span class="icon-sun">{% include 'icons/sun.svg' %}</span>
+                    <span class="icon-moon">{% include 'icons/moon.svg' %}</span>
+                </span>
+                <span class="theme-label">{{ 'Light Mode' if theme == 'dark' else 'Dark Mode' }}</span>
+            </button>
+            <form action="{{ url_for('logout') }}" method="post">
+                <button type="submit" class="nav-link nav-logout" title="Log out">
+                    <span class="nav-icon">{% include 'icons/logout.svg' %}</span> Logout
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <!-- Main column -->
+    <div class="main">
+        <header class="topbar">
+            <button class="hamburger" id="hamburger" aria-label="Open menu">
+                <span></span><span></span><span></span>
+            </button>
+            <div class="topbar-title">
+                <span class="topbar-crumb">Smart Expense Tracker</span>
+                <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+            </div>
+            <div class="topbar-actions">
+                <button class="icon-btn theme-toggle" id="themeToggleTop" title="Toggle light / dark theme" aria-label="Toggle theme">
+                    <span class="icon-sun">{% include 'icons/sun.svg' %}</span>
+                    <span class="icon-moon">{% include 'icons/moon.svg' %}</span>
+                </button>
+                <a href="{{ url_for('profile') }}" class="avatar" title="{{ current_user['name'] }}">
+                    {{ current_user['name'][0] | upper }}
+                </a>
+            </div>
+        </header>
+
+        <main class="content">
+            {% include 'partials/flash.html' %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+{% else %}
+{# ============================ AUTH LAYOUT (logged out) ============================ #}
+<main class="auth-wrap">
+    {% include 'partials/flash.html' %}
+    {% block auth_content %}{% endblock %}
+</main>
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    // Expose the current theme to JavaScript.
+    window.APP_THEME = {{ theme | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

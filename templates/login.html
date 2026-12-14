@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Login — Smart Expense Tracker{% endblock %}
+
+{% block auth_content %}
+<section class="auth-card">
+    <div class="auth-head">
+        <span class="brand-logo large">💸</span>
+        <h1>Smart Expense Tracker</h1>
+        <p class="tagline">Track spending. Plan better. Live smarter.</p>
+    </div>
+
+    <form method="post" class="form" novalidate>
+        <div class="field">
+            <label for="email">E-mail</label>
+            <input type="email" id="email" name="email" placeholder="you@example.com"
+                   value="{{ request.form.get('email', '') }}" required autofocus>
+        </div>
+
+        <div class="field">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" placeholder="••••••••" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Log In</button>
+    </form>
+
+    <p class="auth-switch">New here? <a href="{{ url_for('register') }}">Create an account</a></p>
+</section>
+{% endblock %}
