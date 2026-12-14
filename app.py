@@ -13,6 +13,7 @@ Routes included:
   - Theme            : light / dark toggle (stored in the session)
 """
 
+import os
 import calendar
 import re
 from datetime import date, datetime
